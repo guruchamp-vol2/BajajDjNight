@@ -11,6 +11,7 @@ Everything runs as a single **Render Web Service**.
 |---|---|
 | `/` | Upload page (mobile-friendly; take a photo or pick several from the gallery, add name and message) |
 | `/display` | Live wall for a TV or projector. Click once for full screen. Shows a QR code that points to the upload page. |
+| `/admin` | Clear all photos from the live display. Google Drive copies are retained. This page is not passcode-protected. |
 | `/health` | Health check |
 
 ### Display options (URL parameters)
@@ -42,6 +43,7 @@ Service accounts can't store files in a personal Gmail Drive, so the app uploads
 ## 2. Deploy to Render
 
 **Option A, Blueprint (easiest):** In Render, click **New → Blueprint**, pick this repo, and Render reads `render.yaml`. Fill in the secret values when asked.
+The Blueprint names the service `DjNightPhotos`, which Render uses for its `DjNightPhotos.onrender.com` address. If an existing service keeps its old address, update its Render domain in the dashboard.
 
 **Option B, by hand:** **New → Web Service**, pick this repo, then:
 - Runtime: **Node**

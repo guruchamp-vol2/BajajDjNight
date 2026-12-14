@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: photo-wall
+    name: DjNightPhotos
     runtime: node
     plan: free # free instances sleep after 15 min idle; switch to "starter" for the event so the live wall stays connected
     buildCommand: npm ci

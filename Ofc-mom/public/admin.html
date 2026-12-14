@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DjNightPhotos Admin</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #100e0a; color: #f5efe0; }
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+    main { width: min(100%, 440px); padding: 28px; border: 1px solid #6f5622; border-radius: 16px; background: #19160f; text-align: center; }
+    h1 { margin-top: 0; color: #e6c66a; }
+    p { line-height: 1.5; color: #c5bda9; }
+    button { margin-top: 12px; padding: 13px 18px; border: 0; border-radius: 10px; background: #a7352f; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #status { min-height: 1.5em; margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Photo wall admin</h1>
+    <p>Clear every photo from the live display. Google Drive copies are not deleted and may return after a server restart.</p>
+    <button id="delete-all" type="button">Delete all display photos</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    const button = document.getElementById('delete-all');
+    const status = document.getElementById('status');
+
+    button.addEventListener('click', async () => {
+      if (!confirm('Clear all photos from the live display? Google Drive copies will remain.')) return;
+      button.disabled = true;
+      status.textContent = 'Clearing photos…';
+      try {
+        const response = await fetch('/admin/delete-all', { method: 'POST' });
+        if (!response.ok) throw new Error(`Request failed (${response.status})`);
+        status.textContent = 'The live display has been cleared.';
+      } catch (error) {
+        status.textContent = `Could not clear photos: ${error.message}`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

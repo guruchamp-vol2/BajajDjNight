@@ -95,6 +95,7 @@ app.get('/qr.svg', async (req, res) => {
 });
 
 app.get('/display', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'display.html')));
+app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 app.get('/events', checkPasscode(DISPLAY_PASSCODE), (req, res) => {
@@ -109,6 +110,13 @@ app.get('/events', checkPasscode(DISPLAY_PASSCODE), (req, res) => {
   res.write(`event: init\ndata: ${JSON.stringify(photos.map(publicPhoto))}\n\n`);
   clients.add(res);
   req.on('close', () => clients.delete(res));
+});
+
+app.post('/admin/delete-all', (_req, res) => {
+  photos.length = 0;
+  byId.clear();
+  broadcast('clear', {});
+  res.json({ ok: true });
 });
 
 app.get('/photo/:id', async (req, res) => {

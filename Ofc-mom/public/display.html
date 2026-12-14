@@ -186,6 +186,33 @@
     let z = 1;
     let cardW = 220, cardH = 264;
     const known = new Map(); // photo id -> photo
+    let clearVersion = 0;
+    const clearWaiters = new Set();
+
+    function waitOrClear(promise) {
+      let resolveClear;
+      const cleared = new Promise(resolve => {
+        resolveClear = resolve;
+        clearWaiters.add(resolveClear);
+      });
+      return Promise.race([promise, cleared]).finally(() => clearWaiters.delete(resolveClear));
+    }
+
+    function clearWall() {
+      clearVersion++;
+      clearWaiters.forEach(resolve => resolve());
+      clearWaiters.clear();
+      known.clear();
+      queue.length = 0;
+      slots = [];
+      nextSlot = 0;
+      wall.innerHTML = '';
+      spotLayer.innerHTML = '';
+      veil.classList.remove('on');
+      document.getElementById('empty').classList.remove('gone');
+      lastActivity = Date.now();
+      updateCount();
+    }
 
     function buildSlots(count) {
       const W = innerWidth, H = innerHeight;
@@ -294,8 +321,10 @@
     }
 
     async function spotlight(p, { memory = false } = {}) {
+      const version = clearVersion;
       let img;
-      try { img = await loadImage(p.url); } catch { return; }
+      try { img = await waitOrClear(loadImage(p.url)); } catch { return; }
+      if (version !== clearVersion) return;
 
       // Size the big polaroid to fit the screen while keeping the photo's shape.
       const maxW = innerWidth * 0.62, maxH = innerHeight * 0.66;
@@ -333,11 +362,12 @@
 
       veil.classList.add('on');
       const startRot = rand(-25, 25);
-      await card.animate([
+      await waitOrClear(card.animate([
         { transform: `translateY(${innerHeight * 0.6}px) scale(.3) rotate(${startRot}deg)`, opacity: 0 },
         { transform: `translateY(-20px) scale(1.04) rotate(-3deg)`, opacity: 1, offset: .7 },
         { transform: `translateY(0) scale(1) rotate(-1.5deg)`, opacity: 1 },
-      ], { duration: 1100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished;
+      ], { duration: 1100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished);
+      if (version !== clearVersion) return;
       if (!memory) sparkles(innerWidth / 2, innerHeight / 2);
 
       // Gentle "breathing" while on screen.
@@ -347,25 +377,30 @@
         { transform: 'scale(1) rotate(-1.5deg)' },
       ], { duration: 4000, iterations: Infinity, easing: 'ease-in-out' });
 
-      await sleep(memory ? Math.min(SPOT_MS, 4000) : SPOT_MS);
-      breathe.cancel();
+      try {
+        await waitOrClear(sleep(memory ? Math.min(SPOT_MS, 4000) : SPOT_MS));
+      } finally {
+        breathe.cancel();
+      }
+      if (version !== clearVersion) return;
       badge.remove();
 
       // Fly into its spot on the wall.
       const slot = memory ? slots.find(s => s.photo && s.photo.id === p.id) : takeSlot();
       veil.classList.remove('on');
       if (!slot) {
-        await card.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 600, fill: 'forwards' }).finished;
+        await waitOrClear(card.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 600, fill: 'forwards' }).finished);
         card.remove();
         return;
       }
       const tx = slot.x + cardW / 2 - innerWidth / 2;
       const ty = slot.y + cardH / 2 - innerHeight / 2;
       const scale = cardW / cw;
-      await card.animate([
+      await waitOrClear(card.animate([
         { transform: 'translate(0,0) scale(1) rotate(-1.5deg)' },
         { transform: `translate(${tx}px, ${ty}px) scale(${scale}) rotate(${slot.rot}deg)` },
-      ], { duration: 1000, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }).finished;
+      ], { duration: 1000, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }).finished);
+      if (version !== clearVersion) return;
 
       if (memory) {
         if (slot.el) slot.el.style.zIndex = ++z;
@@ -455,6 +490,7 @@
         updateCount();
       });
       es.addEventListener('photo', (e) => addNew(JSON.parse(e.data)));
+      es.addEventListener('clear', clearWall);
       es.onopen = () => countEl.classList.remove('off');
       es.onerror = () => countEl.classList.add('off'); // EventSource reconnects by itself
     }
